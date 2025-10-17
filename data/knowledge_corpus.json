@@ -1,0 +1,32 @@
+[
+  {
+    "knowledge_id": "simple_interest",
+    "title": "Simple Interest",
+    "content": "Simple Interest is calculated using the formula: SI = (Principal × Rate × Time) / 100. It is the interest calculated on the principal amount only, without compounding.",
+    "category": "finance"
+  },
+  {
+    "knowledge_id": "compound_interest",
+    "title": "Compound Interest", 
+    "content": "Compound Interest is calculated using the formula: CI = P(1 + r/100)^t - P, where P is principal, r is rate per annum, and t is time in years. Interest is calculated on both principal and accumulated interest.",
+    "category": "finance"
+  },
+  {
+    "knowledge_id": "bankers_gain",
+    "title": "Banker's Gain",
+    "content": "Banker's Gain is the difference between Simple Interest and True Discount on a sum for a given time and rate. Formula: BG = SI - TD = (SI × TD) / Amount. It represents the banker's profit.",
+    "category": "banking"
+  },
+  {
+    "knowledge_id": "true_discount",
+    "title": "True Discount",
+    "content": "True Discount is the simple interest on the present worth of a sum due at some future date. Formula: TD = (Amount × Rate × Time) / (100 + Rate × Time)",
+    "category": "banking"
+  },
+  {
+    "knowledge_id": "present_worth",
+    "title": "Present Worth",
+    "content": "Present Worth is the principal that will amount to a given sum at a given rate and time. Formula: PW = Amount - True Discount = Amount / (1 + (Rate × Time)/100)",
+    "category": "banking"
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "problem": "Find the banker's gain on Rs 400 for 3 years at 10% per annum.",
+    "rationale": "Given: Amount = Rs 400, Time = 3 years, Rate = 10%. First find True Discount: TD = (400 × 10 × 3) / (100 + 10 × 3) = 12000/130 = Rs 92.31. Then Present Worth: PW = 400 - 92.31 = Rs 307.69. Simple Interest on PW: SI = (307.69 × 10 × 3) / 100 = Rs 92.31. Banker's Gain = SI - TD = 92.31 - 92.31 = Rs 0. Wait, this is wrong. Let me recalculate. Actually, BG = (TD)²/PW = (92.31)²/307.69 = Rs 27.69.",
+    "options": "a) Rs 27.69, b) Rs 30.00, c) Rs 25.50, d) Rs 32.10",
+    "correct": "a",
+    "annotated_formula": "divide(multiply(TD, TD), PW)",
+    "category": "gain"
+  },
+  {
+    "problem": "The banker's gain of a certain sum due 3 years hence at 10% per annum is Rs 36. What is the present worth?",
+    "rationale": "Given: Time = 3 years, Rate = 10%, Banker's Gain = Rs 36. We know BG = (TD)²/PW and TD = (PW × Rate × Time)/100. Substituting: 36 = ((PW × 10 × 3)/100)² / PW = (0.3 × PW)² / PW = 0.09 × PW. Therefore, PW = 36/0.09 = Rs 400.",
+    "options": "a) Rs 400, b) Rs 300, c) Rs 500, d) Rs 350", 
+    "correct": "a",
+    "annotated_formula": "divide(BG, multiply(0.09, const_1))",
+    "category": "gain"
+  },
+  {
+    "problem": "Find the simple interest on Rs 1000 for 2 years at 5% per annum.",
+    "rationale": "Given: Principal = Rs 1000, Time = 2 years, Rate = 5%. Using SI formula: SI = (P × R × T) / 100 = (1000 × 5 × 2) / 100 = 10000/100 = Rs 100.",
+    "options": "a) Rs 100, b) Rs 150, c) Rs 200, d) Rs 50",
+    "correct": "a", 
+    "annotated_formula": "divide(multiply(multiply(P, R), T), const_100)",
+    "category": "interest"
+  },
+  {
+    "problem": "What is the true discount on Rs 1860 due 2 years hence at 5% per annum?",
+    "rationale": "Given: Amount = Rs 1860, Time = 2 years, Rate = 5%. Using TD formula: TD = (Amount × Rate × Time) / (100 + Rate × Time) = (1860 × 5 × 2) / (100 + 5 × 2) = 18600/110 = Rs 169.09.",
+    "options": "a) Rs 169.09, b) Rs 180.00, c) Rs 160.00, d) Rs 175.50",
+    "correct": "a",
+    "annotated_formula": "divide(multiply(multiply(Amount, Rate), Time), add(const_100, multiply(Rate, Time)))",
+    "category": "discount"
+  },
+  {
+    "problem": "Find the present worth of Rs 930 due 3 years hence at 8% per annum simple interest.",
+    "rationale": "Given: Amount = Rs 930, Time = 3 years, Rate = 8%. Using PW formula: PW = (Amount × 100) / (100 + Rate × Time) = (930 × 100) / (100 + 8 × 3) = 93000/124 = Rs 750.",
+    "options": "a) Rs 750, b) Rs 800, c) Rs 700, d) Rs 780",
+    "correct": "a",
+    "annotated_formula": "divide(multiply(Amount, const_100), add(const_100, multiply(Rate, Time)))",
+    "category": "present_value"
+  }
+]

@@ -9,6 +9,7 @@ import logging
 
 from .exceptions import ConfigurationError
 from .config_schema import RAGSystemConfig
+from .env_config import EnvConfig
 
 logger = logging.getLogger(__name__)
 
@@ -21,44 +22,54 @@ class ConfigManager:
     using the ${VAR_NAME} syntax.
     """
     
-    def __init__(self, config_path: Optional[str] = None):
+    def __init__(self, config_path: Optional[str] = None, env_file: Optional[str] = None):
         """
         Initialize the configuration manager.
         
         Args:
             config_path: Path to the configuration file. If None, looks for config.yaml
+            env_file: Path to .env file. If None, looks for .env
         """
         self.config_path = config_path or "config.yaml"
+        self.env_config = EnvConfig(env_file)
         self.config = {}
     
     def load_config(self) -> Dict[str, Any]:
         """
-        Load configuration from YAML file with environment variable substitution.
+        Load configuration from environment variables and YAML file.
+        Environment variables take precedence over YAML configuration.
         
         Returns:
             Loaded and processed configuration dictionary
             
         Raises:
-            ConfigurationError: If config file is missing or invalid
+            ConfigurationError: If configuration is invalid
         """
         try:
+            # Start with environment-based configuration
+            self.config = self.env_config.get_full_config()
+            
+            # Override with YAML file if it exists
             config_file = Path(self.config_path)
-            if not config_file.exists():
-                raise ConfigurationError(f"Configuration file not found: {self.config_path}")
+            if config_file.exists():
+                with open(config_file, 'r', encoding='utf-8') as f:
+                    yaml_config = yaml.safe_load(f)
+                
+                if yaml_config:
+                    # Substitute environment variables in YAML
+                    yaml_config = self._substitute_env_vars(yaml_config)
+                    
+                    # Merge YAML config with env config (YAML overrides env)
+                    self.config = self._merge_configs(self.config, yaml_config)
+                    logger.info(f"Configuration merged from {self.config_path} and environment variables")
+                else:
+                    logger.info("Using environment-based configuration only")
+            else:
+                logger.info("Using environment-based configuration only (no YAML file found)")
             
-            with open(config_file, 'r', encoding='utf-8') as f:
-                raw_config = yaml.safe_load(f)
-            
-            if not raw_config:
-                raise ConfigurationError("Configuration file is empty")
-            
-            # Substitute environment variables
-            self.config = self._substitute_env_vars(raw_config)
-            
-            # Validate configuration
+            # Validate final configuration
             self._validate_config()
             
-            logger.info(f"Configuration loaded successfully from {self.config_path}")
             return self.config
             
         except yaml.YAMLError as e:
@@ -136,6 +147,27 @@ class ConfigManager:
         
         return re.sub(pattern, replace_var, text)
     
+    def _merge_configs(self, base_config: Dict[str, Any], override_config: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Merge two configuration dictionaries, with override_config taking precedence.
+        
+        Args:
+            base_config: Base configuration dictionary
+            override_config: Override configuration dictionary
+            
+        Returns:
+            Merged configuration dictionary
+        """
+        merged = base_config.copy()
+        
+        for key, value in override_config.items():
+            if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
+                merged[key] = self._merge_configs(merged[key], value)
+            else:
+                merged[key] = value
+        
+        return merged
+    
     def _validate_config(self) -> None:
         """
         Validate the loaded configuration using Pydantic schema.
@@ -155,34 +187,13 @@ class ConfigManager:
     
     def get_default_config(self) -> Dict[str, Any]:
         """
-        Get default configuration structure.
+        Get default configuration structure using environment variables.
         
         Returns:
             Default configuration dictionary
         """
-        return {
-            'llm': {
-                'type': 'openai',
-                'model_name': 'gpt-4-turbo',
-                'api_key': '${OPENAI_API_KEY}',
-                'max_tokens': 1000,
-                'temperature': 0.1,
-                'max_retries': 3,
-                'retry_delay': 1.0
-            },
-            'retriever': {
-                'type': 'semantic',
-                'model_name': 'all-MiniLM-L6-v2',
-                'top_k_knowledge': 3,
-                'top_k_application': 2
-            },
-            'corpora': {
-                'knowledge_path': 'data/knowledge_corpus.json',
-                'application_path': 'data/application_corpus.json'
-            },
-            'mode': 'rag_plus',
-            'logging': {
-                'level': 'INFO',
-                'file': 'rag_system.log'
-            }
-        }
+        return self.env_config.get_full_config()
+    
+    def get_env_status(self) -> Dict[str, Any]:
+        """Get environment configuration status."""
+        return self.env_config.get_env_status()

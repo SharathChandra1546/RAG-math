@@ -1,109 +1,106 @@
-# Design Document
+# Grok API Integration Design Document
 
 ## Overview
 
-This design document outlines the implementation of Grok API integration into the RAGPlusSystem. The integration will follow the existing modular architecture, adding a new GrokLLM class that implements the BaseLLM interface. This ensures seamless interoperability with existing pipelines while maintaining code consistency and reliability.
+This design document outlines the integration of xAI's Grok API as an additional LLM provider in the RAGPlusSystem. The implementation follows the existing modular architecture pattern, creating a new `GrokLLM` class that implements the `BaseLLM` interface alongside the existing `OpenAILLM` implementation.
 
 ## Architecture
 
 ### Component Integration
 
-The Grok integration will fit into the existing architecture as follows:
+The Grok API integration fits into the existing architecture as follows:
 
 ```
 rag_plus_system/
 ├── llms/
-│   ├── base_llm.py          # Existing base class
+│   ├── base_llm.py          # Existing abstract interface
 │   ├── openai_llm.py        # Existing OpenAI implementation
-│   └── grok_llm.py          # New Grok implementation
+│   └── grok_llm.py          # NEW: Grok API implementation
+├── utils/
+│   ├── config_manager.py    # UPDATED: Add Grok config validation
+│   └── config_schema.py     # UPDATED: Add Grok schema definitions
+└── pipeline/
+    ├── base_pipeline.py     # Existing (no changes needed)
+    ├── rag_pipeline.py      # Existing (no changes needed)
+    └── rag_plus_pipeline.py # Existing (no changes needed)
 ```
 
-### Class Hierarchy
+### LLM Factory Pattern
+
+The existing configuration-driven LLM instantiation will be extended to support Grok:
 
 ```python
-BaseLLM (Abstract)
-├── OpenAILLM (Existing)
-└── GrokLLM (New)
+def create_llm(config: Dict[str, Any]) -> BaseLLM:
+    llm_type = config.get("type", "openai")
+    
+    if llm_type == "openai":
+        return OpenAILLM(config)
+    elif llm_type == "grok":
+        return GrokLLM(config)  # NEW
+    else:
+        raise ConfigurationError(f"Unsupported LLM type: {llm_type}")
 ```
-
-The GrokLLM class will inherit from BaseLLM and implement all required abstract methods, ensuring compatibility with existing pipeline implementations.
 
 ## Components and Interfaces
 
 ### GrokLLM Class
 
-**File:** `rag_plus_system/llms/grok_llm.py`
-
-**Key Methods:**
-- `__init__(config: Dict[str, Any])` - Initialize Grok client with configuration
-- `generate(prompt: str, **kwargs) -> str` - Generate response using Grok API
-- `validate_connection() -> bool` - Test Grok API connectivity
-- `get_available_models() -> list` - Retrieve available Grok models
-- `estimate_tokens(text: str) -> int` - Estimate token count for text
-- `get_model_info() -> Dict[str, Any]` - Return model configuration info
-
-### Configuration Schema Updates
-
-**File:** `rag_plus_system/utils/config_schema.py`
-
-The existing configuration schema will be extended to support Grok-specific parameters:
+The `GrokLLM` class will implement the `BaseLLM` interface with the following structure:
 
 ```python
-class LLMConfig(BaseModel):
-    type: str = Field(..., description="LLM provider type")
-    model_name: str = Field(..., description="Model identifier")
-    api_key: str = Field(..., description="API key")
-    base_url: Optional[str] = Field(None, description="Custom API endpoint")
-    # ... existing fields
+class GrokLLM(BaseLLM):
+    """xAI Grok API implementation for the RAGPlusSystem."""
+    
+    def __init__(self, config: Dict[str, Any]):
+        """Initialize Grok client with API key and configuration."""
+        
+    def generate(self, prompt: str, **kwargs) -> str:
+        """Generate response using Grok API."""
+        
+    def validate_connection(self) -> bool:
+        """Test Grok API connectivity."""
+        
+    def get_model_info(self) -> Dict[str, Any]:
+        """Return Grok-specific model information."""
 ```
 
-### Factory Pattern Integration
+### API Client Integration
 
-**File:** `rag_plus_system/pipeline/base_pipeline.py`
+Based on xAI's API documentation, the Grok API follows OpenAI-compatible endpoints:
 
-The existing LLM factory logic will be extended to support Grok:
+- **Base URL**: `https://api.x.ai/v1`
+- **Authentication**: Bearer token via `XAI_API_KEY`
+- **Endpoint**: `/chat/completions`
+- **Models**: `grok-beta`, `grok-vision-beta`
+
+### HTTP Client Implementation
+
+The implementation will use the `requests` library for HTTP calls with proper error handling:
 
 ```python
-def _create_llm(self, config: Dict[str, Any]) -> BaseLLM:
-    llm_type = config.get("type", "openai")
-    
-    if llm_type == "openai":
-        from ..llms.openai_llm import OpenAILLM
-        return OpenAILLM(config)
-    elif llm_type == "grok":
-        from ..llms.grok_llm import GrokLLM
-        return GrokLLM(config)
-    else:
-        raise ConfigurationError(f"Unsupported LLM type: {llm_type}")
+import requests
+from typing import Dict, Any
+
+class GrokLLM(BaseLLM):
+    def __init__(self, config: Dict[str, Any]):
+        super().__init__(config)
+        self.api_key = config.get("api_key")
+        self.base_url = config.get("base_url", "https://api.x.ai/v1")
+        self.headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
 ```
 
 ## Data Models
 
-### Grok API Request/Response Models
+### Configuration Schema Updates
+
+The configuration schema will be extended to support Grok-specific parameters:
 
 ```python
-@dataclass
-class GrokRequest:
-    model: str
-    messages: List[Dict[str, str]]
-    max_tokens: Optional[int] = None
-    temperature: Optional[float] = None
-    top_p: Optional[float] = None
-    stream: bool = False
-
-@dataclass
-class GrokResponse:
-    id: str
-    choices: List[Dict[str, Any]]
-    usage: Optional[Dict[str, int]] = None
-    model: str
-```
-
-### Configuration Model Extensions
-
-```python
-class GrokConfig(BaseModel):
-    type: Literal["grok"] = "grok"
+class GrokLLMConfig(BaseModel):
+    type: Literal["grok"]
     model_name: str = "grok-beta"
     api_key: str
     base_url: str = "https://api.x.ai/v1"
@@ -111,204 +108,222 @@ class GrokConfig(BaseModel):
     temperature: float = 0.1
     max_retries: int = 3
     retry_delay: float = 1.0
-    organization: Optional[str] = None
+```
+
+### Request/Response Models
+
+```python
+class GrokChatRequest(BaseModel):
+    model: str
+    messages: List[Dict[str, str]]
+    max_tokens: int
+    temperature: float
+    stream: bool = False
+
+class GrokChatResponse(BaseModel):
+    id: str
+    object: str
+    created: int
+    model: str
+    choices: List[Dict[str, Any]]
+    usage: Dict[str, int]
 ```
 
 ## Error Handling
 
-### Grok-Specific Error Types
+### Grok-Specific Error Mapping
 
-The implementation will handle Grok-specific errors and map them to the existing exception hierarchy:
+The implementation will map Grok API errors to the existing `LLMError` hierarchy:
 
 ```python
-# In grok_llm.py
-def _handle_grok_error(self, error: Exception) -> LLMError:
-    error_msg = str(error).lower()
-    
-    if "rate limit" in error_msg:
-        return LLMError(f"Grok rate limit exceeded: {error}")
-    elif "quota" in error_msg:
-        return LLMError(f"Grok quota exceeded: {error}")
-    elif "unauthorized" in error_msg:
-        return LLMError(f"Invalid Grok API key: {error}")
-    elif "model not found" in error_msg:
-        return LLMError(f"Grok model not found: {self.model_name}")
+def _handle_grok_error(self, response: requests.Response) -> None:
+    """Map Grok API errors to LLMError exceptions."""
+    if response.status_code == 401:
+        raise LLMError("Invalid Grok API key")
+    elif response.status_code == 429:
+        raise LLMError("Grok API rate limit exceeded")
+    elif response.status_code == 402:
+        raise LLMError("Grok API quota exceeded")
+    elif response.status_code == 404:
+        raise LLMError(f"Grok model not found: {self.model_name}")
     else:
-        return LLMError(f"Grok API error: {error}")
+        raise LLMError(f"Grok API error: {response.text}")
 ```
 
 ### Retry Logic
 
-The Grok implementation will use the inherited retry mechanism from BaseLLM with exponential backoff for handling transient failures.
+The implementation will inherit the retry logic from `BaseLLM.generate_with_retry()` and implement specific handling for rate limits and temporary failures.
 
 ## Testing Strategy
 
 ### Unit Tests
 
-**File:** `tests/test_grok_llm.py`
-
-- Test GrokLLM initialization with valid/invalid configurations
-- Test generate method with various prompts and parameters
-- Test error handling for different API error scenarios
-- Test connection validation
-- Mock Grok API responses for consistent testing
+```python
+class TestGrokLLM:
+    def test_initialization_with_valid_config(self):
+        """Test GrokLLM initialization with valid configuration."""
+        
+    def test_initialization_missing_api_key(self):
+        """Test error handling when API key is missing."""
+        
+    def test_generate_success(self):
+        """Test successful response generation."""
+        
+    def test_generate_with_retry(self):
+        """Test retry logic on API failures."""
+        
+    def test_validate_connection(self):
+        """Test connection validation."""
+```
 
 ### Integration Tests
 
-**File:** `tests/test_grok_integration.py`
-
-- Test end-to-end pipeline execution with Grok LLM
-- Test configuration loading with Grok settings
-- Test CLI functionality with Grok configuration
-- Test switching between OpenAI and Grok providers
-
-### Configuration Tests
-
-- Test environment variable substitution for `${GROK_API_KEY}`
-- Test configuration validation with Grok-specific parameters
-- Test default configuration generation
-
-## Implementation Details
-
-### HTTP Client Configuration
-
-The Grok implementation will use the `requests` library with proper timeout and retry configuration:
-
 ```python
-import requests
-from requests.adapters import HTTPAdapter
-from urllib3.util.retry import Retry
-
-class GrokLLM(BaseLLM):
-    def __init__(self, config: Dict[str, Any]):
-        super().__init__(config)
+class TestGrokIntegration:
+    def test_pipeline_with_grok_llm(self):
+        """Test full pipeline execution with Grok LLM."""
         
-        # Configure HTTP session with retries
-        self.session = requests.Session()
-        retry_strategy = Retry(
-            total=3,
-            backoff_factor=1,
-            status_forcelist=[429, 500, 502, 503, 504]
-        )
-        adapter = HTTPAdapter(max_retries=retry_strategy)
-        self.session.mount("http://", adapter)
-        self.session.mount("https://", adapter)
+    def test_config_switching_openai_to_grok(self):
+        """Test switching from OpenAI to Grok via configuration."""
 ```
 
-### Authentication
+### Mock Testing Strategy
+
+For tests that don't require actual API calls, we'll use `responses` library to mock HTTP requests:
 
 ```python
-def _get_headers(self) -> Dict[str, str]:
-    return {
-        "Authorization": f"Bearer {self.api_key}",
-        "Content-Type": "application/json",
-        "User-Agent": "RAGPlusSystem/1.0.0"
-    }
-```
+import responses
 
-### Response Processing
-
-```python
-def _process_response(self, response: requests.Response) -> str:
-    if response.status_code != 200:
-        self._handle_http_error(response)
-    
-    data = response.json()
-    
-    if not data.get("choices"):
-        raise LLMError("No response choices returned from Grok API")
-    
-    message = data["choices"][0].get("message", {})
-    content = message.get("content", "")
-    
-    if not content:
-        raise LLMError("Empty response from Grok API")
-    
-    return content.strip()
+@responses.activate
+def test_grok_api_call():
+    responses.add(
+        responses.POST,
+        "https://api.x.ai/v1/chat/completions",
+        json={"choices": [{"message": {"content": "Test response"}}]},
+        status=200
+    )
 ```
 
 ## Configuration Examples
 
-### Default Grok Configuration
+### Basic Grok Configuration
 
 ```yaml
-# config_grok.yaml
 llm:
   type: "grok"
   model_name: "grok-beta"
-  api_key: "${GROK_API_KEY}"
-  base_url: "https://api.x.ai/v1"
+  api_key: "${XAI_API_KEY}"
   max_tokens: 1000
   temperature: 0.1
   max_retries: 3
   retry_delay: 1.0
-
-retriever:
-  type: "semantic"
-  model_name: "all-MiniLM-L6-v2"
-  top_k_knowledge: 3
-  top_k_application: 2
-
-corpora:
-  knowledge_path: "data/knowledge_corpus.json"
-  application_path: "data/application_corpus.json"
-
-mode: "rag_plus"
 ```
 
-### Environment Variables
+### Advanced Grok Configuration
 
-```bash
-export GROK_API_KEY="your-grok-api-key"
+```yaml
+llm:
+  type: "grok"
+  model_name: "grok-vision-beta"
+  api_key: "${XAI_API_KEY}"
+  base_url: "https://api.x.ai/v1"
+  max_tokens: 2000
+  temperature: 0.2
+  max_retries: 5
+  retry_delay: 2.0
 ```
 
-## Performance Considerations
+## Implementation Considerations
 
-### Token Estimation
+### Dependencies
 
-Grok token estimation will use a similar approach to OpenAI:
+The Grok implementation will require adding `requests` to the requirements.txt:
 
-```python
-def estimate_tokens(self, text: str) -> int:
-    # Rough estimation for Grok models
-    return len(text) // 4
 ```
-
-### Caching Strategy
-
-The implementation will leverage existing caching mechanisms in the pipeline for consistency.
-
-### Rate Limiting
-
-Built-in rate limiting will be handled through the retry mechanism and proper HTTP status code handling.
-
-## Security Considerations
-
-### API Key Management
-
-- API keys stored in environment variables only
-- No hardcoded credentials in configuration files
-- Secure transmission over HTTPS only
-
-### Input Validation
-
-- Prompt length validation to prevent oversized requests
-- Parameter validation for temperature, max_tokens, etc.
-- Sanitization of user inputs before API calls
-
-## Migration Path
+requests>=2.28.0
+```
 
 ### Backward Compatibility
 
-The integration maintains full backward compatibility:
+The implementation maintains full backward compatibility:
 - Existing OpenAI configurations continue to work unchanged
-- No breaking changes to existing APIs or CLI interfaces
-- Default behavior remains unchanged
+- Default configuration remains `llm.type: "openai"`
+- No breaking changes to existing interfaces
 
-### Gradual Adoption
+### Performance Considerations
 
-Users can adopt Grok integration incrementally:
-1. Install any additional dependencies (if needed)
-2. Set GROK_API_KEY environment variable
-3. Create Grok-specific configuration file
-4. Test with single queries before batch processing
+- **Connection Pooling**: Use `requests.Session()` for connection reuse
+- **Timeout Handling**: Implement appropriate timeouts for API calls
+- **Rate Limiting**: Respect Grok API rate limits with exponential backoff
+
+### Security Considerations
+
+- **API Key Storage**: Support environment variable substitution
+- **Request Logging**: Avoid logging sensitive API keys or request content
+- **Error Messages**: Sanitize error messages to avoid exposing sensitive information
+
+## Future Enhancements
+
+### Streaming Support
+
+Future versions could add streaming response support:
+
+```python
+def generate_stream(self, prompt: str, **kwargs) -> Iterator[str]:
+    """Generate streaming response from Grok API."""
+```
+
+### Model Management
+
+Add support for listing available Grok models:
+
+```python
+def get_available_models(self) -> List[str]:
+    """Get list of available Grok models."""
+```
+
+### Advanced Features
+
+- **Function Calling**: If Grok API supports function calling
+- **Vision Models**: Support for image inputs with grok-vision-beta
+- **Custom Parameters**: Additional Grok-specific generation parameters
+
+## Migration Path
+
+### For Existing Users
+
+1. **No Action Required**: Existing OpenAI configurations continue working
+2. **Optional Migration**: Users can switch by changing `llm.type` to `"grok"`
+3. **Environment Setup**: Add `XAI_API_KEY` environment variable
+
+### Configuration Migration
+
+```bash
+# Old configuration (continues to work)
+export OPENAI_API_KEY="sk-..."
+
+# New configuration for Grok
+export XAI_API_KEY="xai-..."
+```
+
+## Success Metrics
+
+### Functional Requirements
+
+- ✅ GrokLLM class implements all BaseLLM methods
+- ✅ Configuration system supports Grok parameters
+- ✅ Error handling maps Grok errors appropriately
+- ✅ Connection validation works correctly
+
+### Quality Requirements
+
+- ✅ Unit test coverage > 90%
+- ✅ Integration tests pass with real API
+- ✅ Documentation updated with Grok examples
+- ✅ Backward compatibility maintained
+
+### Performance Requirements
+
+- ✅ Response time comparable to OpenAI implementation
+- ✅ Retry logic handles rate limits effectively
+- ✅ Memory usage remains within acceptable bounds

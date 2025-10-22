@@ -9,20 +9,14 @@ rank-bm25>=0.2.2
 sentence-transformers>=2.2.0
 torch>=1.9.0
 
-# LLM dependencies
-openai>=1.0.0
-transformers>=4.20.0
-accelerate>=0.20.0
+# Grok API dependencies
+requests>=2.28.0
 
 # Utility dependencies
 pathlib2>=2.3.0
 tqdm>=4.64.0
+python-dotenv>=1.0.0
 
-# Optional dependencies for development
-jupyter>=1.0.0
-matplotlib>=3.5.0
-seaborn>=0.11.0
+# Web interface
+streamlit>=1.28.0
 
-# Testing dependencies (optional)
-pytest>=7.0.0
-pytest-cov>=4.0.0

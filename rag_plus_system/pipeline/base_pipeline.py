@@ -154,29 +154,19 @@ class BasePipeline(ABC):
             raise RAGSystemError(f"Failed to initialize retrievers: {e}")
     
     def _init_llm(self) -> None:
-        """Initialize LLM component based on configuration."""
+        """Initialize Grok LLM component."""
         try:
             llm_config = self.config['llm']
-            llm_type = llm_config['type']
             
-            # Create LLM instance with dynamic imports
-            if llm_type == 'openai':
-                from ..llms.openai_llm import OpenAILLM
-                self.llm = OpenAILLM(llm_config)
-            elif llm_type == 'huggingface':
-                # HuggingFace LLM not implemented yet
-                raise ConfigurationError("HuggingFace LLM not implemented yet")
-            elif llm_type == 'local':
-                # Local LLM not implemented yet
-                raise ConfigurationError("Local LLM not implemented yet")
-            else:
-                raise ConfigurationError(f"Unsupported LLM type: {llm_type}")
+            # Create Grok LLM instance
+            from ..llms.grok_llm import GrokLLM
+            self.llm = GrokLLM(llm_config)
             
             # Validate connection
             if not self.llm.validate_connection():
-                raise LLMError(f"Failed to validate {llm_type} LLM connection")
+                raise LLMError("Failed to validate Grok LLM connection")
             
-            logger.info(f"Initialized {llm_type} LLM: {llm_config.get('model_name', 'unknown')}")
+            logger.info(f"Initialized Grok LLM: {llm_config.get('model_name', 'unknown')}")
             
         except Exception as e:
             if isinstance(e, (ConfigurationError, LLMError)):

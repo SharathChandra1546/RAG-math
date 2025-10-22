@@ -14,10 +14,10 @@ The system enforces strict context usage, instructing the LLM to use only retrie
 ## Features
 
 - 🔄 **Dual Pipeline Architecture**: RAG and RAG+ modes for different use cases
-- 🔌 **Pluggable Components**: Modular retrievers (BM25, Semantic, LLM-based) and LLM providers
+- 🔌 **Pluggable Components**: Modular retrievers (BM25, Semantic, LLM-based)
 - 🎯 **Strict Context Control**: Explicit instructions to prevent hallucination
 - 📊 **Multiple Retriever Types**: BM25, Semantic embeddings, and LLM-based retrieval
-- 🤖 **Multiple LLM Providers**: OpenAI, HuggingFace, and local model support
+- 🤖 **Grok API Integration**: Powered by xAI's Grok models (grok-beta, grok-vision-beta)
 - ⚙️ **Flexible Configuration**: YAML-based configuration with environment variable support
 - 📝 **Comprehensive Logging**: Detailed logging and error handling
 - 🔍 **Interactive & Batch Modes**: CLI support for single queries, interactive sessions, and batch processing
@@ -37,12 +37,32 @@ pip install -r requirements.txt
 
 3. Set up your environment variables:
 ```bash
-export OPENAI_API_KEY="your-openai-api-key"
+# Quick setup
+python setup_env.py
+
+# Or manually
+cp .env.example .env
+# Edit .env file and add your XAI_API_KEY
 ```
 
 ## Quick Start
 
-### Basic Usage
+### Web Interface (Recommended)
+
+1. **Launch Streamlit App**:
+```bash
+python run_app.py
+# or
+streamlit run streamlit_app.py
+```
+
+2. **Open your browser** to `http://localhost:8501`
+
+3. **Enter your Grok API key** in the sidebar
+
+4. **Start asking questions!**
+
+### Command Line Interface
 
 1. **Interactive Mode**:
 ```bash
@@ -65,9 +85,10 @@ The system uses `config.yaml` for configuration. Here's the default structure:
 
 ```yaml
 llm:
-  type: "openai"
-  model_name: "gpt-4-turbo"
-  api_key: "${OPENAI_API_KEY}"
+  type: "grok"
+  model_name: "grok-beta"  # or "grok-vision-beta"
+  api_key: "${XAI_API_KEY}"
+  base_url: "https://api.x.ai/v1"
   max_tokens: 1000
   temperature: 0.1
 
@@ -372,7 +393,7 @@ python main.py --log-level DEBUG --query "Your question"
 
 ### Validation
 
-Test your setup:
+Validate your setup:
 
 ```python
 from rag_plus_system.pipeline.rag_plus_pipeline import RAGPlusPipeline
@@ -384,7 +405,7 @@ pipeline.initialize()
 info = pipeline.get_pipeline_info()
 print(info)
 
-# Test with a simple query
+# Run a simple query
 response = pipeline.run("What is addition?")
 print(response)
 ```
@@ -394,7 +415,7 @@ print(response)
 1. Fork the repository
 2. Create a feature branch
 3. Make your changes
-4. Add tests if applicable
+4. Ensure your changes work properly
 5. Submit a pull request
 
 ## License

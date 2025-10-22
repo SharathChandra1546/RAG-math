@@ -10,19 +10,28 @@ class LLMConfig(BaseModel):
     
     model_config = {"protected_namespaces": ()}
     
-    type: Literal["openai", "huggingface", "local"] = Field(..., description="LLM provider type")
+    type: Literal["grok"] = Field(..., description="LLM provider type")
     model_name: str = Field(..., description="Model name or identifier")
     api_key: Optional[str] = Field(None, description="API key for external providers")
+    base_url: Optional[str] = Field(None, description="Custom base URL for API endpoints")
     max_tokens: int = Field(1000, ge=1, le=100000, description="Maximum tokens to generate")
     temperature: float = Field(0.1, ge=0.0, le=2.0, description="Sampling temperature")
     max_retries: int = Field(3, ge=1, le=10, description="Maximum retry attempts")
     retry_delay: float = Field(1.0, ge=0.1, le=60.0, description="Initial retry delay in seconds")
     
     @validator('api_key')
-    def validate_api_key_for_openai(cls, v, values):
-        """Validate that OpenAI type has an API key."""
-        if values.get('type') == 'openai' and not v:
-            raise ValueError("OpenAI LLM requires an api_key")
+    def validate_api_key_for_grok(cls, v, values):
+        """Validate that Grok has an API key."""
+        if not v:
+            raise ValueError("Grok LLM requires an api_key")
+        return v
+    
+    @validator('model_name')
+    def validate_model_name_for_grok(cls, v, values):
+        """Validate Grok model names."""
+        valid_grok_models = ['grok-beta', 'grok-vision-beta']
+        if v not in valid_grok_models:
+            raise ValueError(f"Invalid Grok model. Valid options: {valid_grok_models}")
         return v
 
 

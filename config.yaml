@@ -1,26 +1,28 @@
+# Grok LLM Configuration (Environment variables take precedence)
 llm:
-  type: "openai"
-  model_name: "gpt-4-turbo"
-  api_key: "${OPENAI_API_KEY}"
-  max_tokens: 1000
-  temperature: 0.1
-  max_retries: 3
-  retry_delay: 1.0
+  type: "grok"
+  model_name: "${GROK_MODEL}"  # Default: grok-beta
+  api_key: "${XAI_API_KEY}"
+  base_url: "${XAI_BASE_URL}"  # Default: https://api.x.ai/v1
+  max_tokens: "${GROK_MAX_TOKENS}"  # Default: 1000
+  temperature: "${GROK_TEMPERATURE}"  # Default: 0.1
+  max_retries: "${GROK_MAX_RETRIES}"  # Default: 3
+  retry_delay: "${GROK_RETRY_DELAY}"  # Default: 1.0
 
 retriever:
-  type: "semantic"
-  model_name: "all-MiniLM-L6-v2"
-  top_k_knowledge: 3
-  top_k_application: 2
+  type: "${RETRIEVER_TYPE}"  # Default: semantic
+  model_name: "${RETRIEVER_MODEL}"  # Default: all-MiniLM-L6-v2
+  top_k_knowledge: "${TOP_K_KNOWLEDGE}"  # Default: 3
+  top_k_application: "${TOP_K_APPLICATION}"  # Default: 2
   cache_embeddings: true
 
 corpora:
-  knowledge_path: "data/knowledge_corpus.json"
-  application_path: "data/application_corpus.json"
+  knowledge_path: "${KNOWLEDGE_CORPUS_PATH}"  # Default: data/knowledge_corpus.json
+  application_path: "${APPLICATION_CORPUS_PATH}"  # Default: data/application_corpus.json
 
-mode: "rag_plus"
+mode: "${PIPELINE_MODE}"  # Default: rag_plus
 
 logging:
-  level: "INFO"
-  file: "rag_system.log"
+  level: "${LOG_LEVEL}"  # Default: INFO
+  file: "${LOG_FILE}"  # Default: rag_system.log
   format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"

@@ -1,104 +1,255 @@
-#!/usr/bin/env python3
 """
-Streamlit Web Interface for RAGPlusSystem
-
-This provides a user-friendly web interface for the RAG and RAG+ pipelines
-with real-time query processing and detailed result visualization.
+Beautiful Streamlit Web Interface for RAGPlusSystem with Grok API
 """
 
 import streamlit as st
-import sys
 import os
+import sys
 import json
-import traceback
+import time
 from pathlib import Path
 from typing import Dict, Any, Optional
 
-# Add current directory to path
+# Add project root to path
 sys.path.insert(0, os.path.abspath('.'))
 
-# Import RAGPlusSystem components
+# Import RAG system components
 try:
     from rag_plus_system.pipeline.rag_pipeline import RAGPipeline
     from rag_plus_system.pipeline.rag_plus_pipeline import RAGPlusPipeline
-    from rag_plus_system.utils.config_manager import ConfigManager
-    from rag_plus_system.utils.exceptions import RAGSystemError, ConfigurationError
+    from rag_plus_system.utils.exceptions import RAGSystemError
+    from rag_plus_system.utils.env_config import EnvConfig
 except ImportError as e:
-    st.error(f"Failed to import RAGPlusSystem components: {e}")
+    st.error(f"Failed to import RAG system components: {e}")
     st.stop()
 
 # Page configuration
 st.set_page_config(
-    page_title="RAGPlusSystem Web Interface",
-    page_icon="🔍",
+    page_title="RAGPlusSystem with Grok",
+    page_icon="🤖",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="expanded",
+    menu_items={
+        'Get Help': 'https://github.com/your-repo/ragplussystem',
+        'Report a bug': 'https://github.com/your-repo/ragplussystem/issues',
+        'About': "RAGPlusSystem - Intelligent Q&A with Grok API"
+    }
 )
 
-# Custom CSS
+# Custom CSS for beautiful styling
 st.markdown("""
 <style>
+    /* Main theme colors */
+    :root {
+        --primary-color: #1f77b4;
+        --secondary-color: #ff7f0e;
+        --success-color: #2ca02c;
+        --warning-color: #d62728;
+        --background-color: #f8f9fa;
+        --text-color: #212529;
+    }
+    
+    /* Hide Streamlit branding */
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    header {visibility: hidden;}
+    
+    /* Custom header styling */
     .main-header {
-        font-size: 2.5rem;
-        color: #1f77b4;
-        text-align: center;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 2rem;
+        border-radius: 10px;
         margin-bottom: 2rem;
+        text-align: center;
+        color: white;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
     }
-    .pipeline-info {
-        background-color: #f0f2f6;
-        padding: 1rem;
-        border-radius: 0.5rem;
-        margin: 1rem 0;
+    
+    .main-header h1 {
+        margin: 0;
+        font-size: 2.5rem;
+        font-weight: 700;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
     }
-    .result-box {
-        background-color: #ffffff;
-        border: 1px solid #e0e0e0;
-        border-radius: 0.5rem;
-        padding: 1rem;
-        margin: 1rem 0;
+    
+    .main-header p {
+        margin: 0.5rem 0 0 0;
+        font-size: 1.2rem;
+        opacity: 0.9;
     }
-    .error-box {
-        background-color: #ffebee;
-        border: 1px solid #f44336;
-        border-radius: 0.5rem;
+    
+    /* Chat container styling */
+    .chat-container {
+        background: white;
+        border-radius: 10px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        margin-bottom: 1rem;
+    }
+    
+    /* Message styling */
+    .user-message {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
         padding: 1rem;
+        border-radius: 15px 15px 5px 15px;
         margin: 1rem 0;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    
+    .assistant-message {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        color: white;
+        padding: 1rem;
+        border-radius: 15px 15px 15px 5px;
+        margin: 1rem 0;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    
+    /* Sidebar styling */
+    .sidebar-content {
+        background: white;
+        border-radius: 10px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    
+    /* Status indicators */
+    .status-success {
+        background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        color: white;
+        padding: 0.5rem 1rem;
+        border-radius: 20px;
+        display: inline-block;
+        font-weight: 600;
+        margin: 0.5rem 0;
+    }
+    
+    .status-error {
+        background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
+        color: white;
+        padding: 0.5rem 1rem;
+        border-radius: 20px;
+        display: inline-block;
+        font-weight: 600;
+        margin: 0.5rem 0;
+    }
+    
+    .status-warning {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        color: white;
+        padding: 0.5rem 1rem;
+        border-radius: 20px;
+        display: inline-block;
+        font-weight: 600;
+        margin: 0.5rem 0;
+    }
+    
+    /* Feature cards */
+    .feature-card {
+        background: white;
+        border-radius: 10px;
+        padding: 1.5rem;
+        margin: 1rem 0;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        border-left: 4px solid #667eea;
+        transition: transform 0.2s ease;
+    }
+    
+    .feature-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+    }
+    
+    /* Metrics styling */
+    .metric-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 1rem;
+        border-radius: 10px;
+        text-align: center;
+        margin: 0.5rem 0;
+    }
+    
+    /* Button styling */
+    .stButton > button {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 25px;
+        padding: 0.5rem 2rem;
+        font-weight: 600;
+        transition: all 0.3s ease;
+    }
+    
+    .stButton > button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+    }
+    
+    /* Input styling */
+    .stTextInput > div > div > input {
+        border-radius: 10px;
+        border: 2px solid #e9ecef;
+        padding: 0.75rem;
+    }
+    
+    .stTextInput > div > div > input:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+    }
+    
+    /* Loading animation */
+    .loading-spinner {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        border: 3px solid #f3f3f3;
+        border-top: 3px solid #667eea;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
     }
 </style>
 """, unsafe_allow_html=True)
 
-def load_sample_queries() -> list:
-    """Load sample queries for demonstration."""
-    return [
-        "What is simple interest?",
-        "How do you calculate compound interest?",
-        "What is banker's gain?",
-        "Find the simple interest on Rs 1000 for 2 years at 5% per annum",
-        "Calculate the compound interest on Rs 5000 for 3 years at 8% per annum",
-        "What is the difference between simple and compound interest?"
-    ]
-
-def initialize_session_state():
-    """Initialize Streamlit session state variables."""
-    if 'pipeline' not in st.session_state:
-        st.session_state.pipeline = None
-    if 'pipeline_info' not in st.session_state:
-        st.session_state.pipeline_info = None
-    if 'query_history' not in st.session_state:
-        st.session_state.query_history = []
-
-def create_pipeline(config_path: Optional[str] = None, mode: str = "rag_plus") -> tuple:
-    """Create and initialize pipeline with error handling."""
+def create_pipeline(mode: str = "rag_plus") -> tuple[Optional[Any], Optional[str]]:
+    """Create and initialize the RAG pipeline."""
     try:
-        # Load configuration
-        config_manager = ConfigManager(config_path)
-        config = config_manager.load_config()
+        # Initialize environment configuration
+        env_config = EnvConfig()
         
-        # Override mode
-        config['mode'] = mode
+        # Check if required environment variables are set
+        if not env_config.validate_required_vars():
+            return None, "Required environment variables not set. Please check your .env file."
         
-        # Create pipeline
-        if mode == 'rag':
+        # Get base configuration from environment
+        config = env_config.get_full_config()
+        
+        # Override with Streamlit session state values if available
+        if "model_name" in st.session_state:
+            config["llm"]["model_name"] = st.session_state["model_name"]
+        if "max_tokens" in st.session_state:
+            config["llm"]["max_tokens"] = st.session_state["max_tokens"]
+        if "temperature" in st.session_state:
+            config["llm"]["temperature"] = st.session_state["temperature"]
+        if "retriever_type" in st.session_state:
+            config["retriever"]["type"] = st.session_state["retriever_type"]
+        if "top_k_knowledge" in st.session_state:
+            config["retriever"]["top_k_knowledge"] = st.session_state["top_k_knowledge"]
+        if "top_k_application" in st.session_state:
+            config["retriever"]["top_k_application"] = st.session_state["top_k_application"]
+        
+        # Set the pipeline mode
+        config["mode"] = mode
+        
+        # Create pipeline based on mode
+        if mode == "rag":
             pipeline = RAGPipeline(config)
         else:
             pipeline = RAGPlusPipeline(config)
@@ -111,249 +262,304 @@ def create_pipeline(config_path: Optional[str] = None, mode: str = "rag_plus") -
     except Exception as e:
         return None, str(e)
 
-def display_pipeline_info(pipeline):
-    """Display pipeline information in sidebar."""
-    if pipeline:
-        info = pipeline.get_pipeline_info()
-        
-        st.sidebar.markdown("### 🔧 Pipeline Configuration")
-        st.sidebar.markdown(f"**Type:** {info.get('pipeline_type', 'N/A')}")
-        st.sidebar.markdown(f"**Mode:** {info.get('mode', 'N/A')}")
-        st.sidebar.markdown(f"**Retriever:** {info.get('retriever_type', 'N/A')}")
-        st.sidebar.markdown(f"**LLM:** {info.get('llm_type', 'N/A')}")
-        
-        return info
-    return None
+def display_header():
+    """Display the main header."""
+    st.markdown("""
+    <div class="main-header">
+        <h1>🤖 RAGPlusSystem</h1>
+        <p>Intelligent Q&A powered by Grok API</p>
+    </div>
+    """, unsafe_allow_html=True)
 
-def display_corpus_stats():
-    """Display corpus statistics."""
-    try:
-        # Load corpus files
-        with open('data/knowledge_corpus.json', 'r', encoding='utf-8') as f:
-            knowledge_data = json.load(f)
-        
-        with open('data/application_corpus.json', 'r', encoding='utf-8') as f:
-            application_data = json.load(f)
-        
-        st.sidebar.markdown("### 📊 Corpus Statistics")
-        st.sidebar.markdown(f"**Knowledge Entries:** {len(knowledge_data)}")
-        st.sidebar.markdown(f"**Application Entries:** {len(application_data)}")
-        
-        # Show categories
-        knowledge_categories = set(entry.get('category', 'unknown') for entry in knowledge_data)
-        app_categories = set(entry.get('category', 'unknown') for entry in application_data)
-        
-        st.sidebar.markdown(f"**Knowledge Categories:** {', '.join(knowledge_categories)}")
-        st.sidebar.markdown(f"**Application Categories:** {', '.join(app_categories)}")
-        
-    except Exception as e:
-        st.sidebar.error(f"Failed to load corpus stats: {e}")
-
-def process_query(pipeline, query: str, detailed: bool = False) -> Dict[str, Any]:
-    """Process a query and return results."""
-    try:
-        if detailed and hasattr(pipeline, 'run_with_details'):
-            result = pipeline.run_with_details(query)
-            return {
-                'success': True,
-                'response': result['response'],
-                'details': result,
-                'error': None
-            }
-        else:
-            response = pipeline.run(query)
-            return {
-                'success': True,
-                'response': response,
-                'details': None,
-                'error': None
-            }
-    except Exception as e:
-        return {
-            'success': False,
-            'response': None,
-            'details': None,
-            'error': str(e)
-        }
-
-def main():
-    """Main Streamlit application."""
-    initialize_session_state()
+def display_sidebar():
+    """Display the sidebar with configuration options."""
+    st.sidebar.markdown("""
+    <div class="sidebar-content">
+        <h2>⚙️ Configuration</h2>
+    </div>
+    """, unsafe_allow_html=True)
     
-    # Header
-    st.markdown('<h1 class="main-header">🔍 RAGPlusSystem Web Interface</h1>', unsafe_allow_html=True)
+    # Environment status
+    env_config = EnvConfig()
+    env_status = env_config.get_env_status()
     
-    # Sidebar configuration
-    st.sidebar.title("⚙️ Configuration")
+    # API Key status
+    if env_status["xai_api_key_set"]:
+        st.sidebar.markdown('<div class="status-success">✅ API Key Configured</div>', unsafe_allow_html=True)
+    else:
+        st.sidebar.markdown('<div class="status-error">❌ API Key Missing</div>', unsafe_allow_html=True)
+        st.sidebar.info("Set XAI_API_KEY in your .env file")
     
-    # Pipeline mode selection
-    mode = st.sidebar.selectbox(
-        "Pipeline Mode",
-        ["rag_plus", "rag"],
+    # Environment file status
+    if env_status["env_file_exists"]:
+        st.sidebar.markdown('<div class="status-success">✅ .env File Found</div>', unsafe_allow_html=True)
+    else:
+        st.sidebar.markdown('<div class="status-warning">⚠️ No .env File</div>', unsafe_allow_html=True)
+        st.sidebar.info("Create .env file from .env.example")
+    
+    # Model Configuration
+    st.sidebar.markdown("### 🤖 Grok Model")
+    model_name = st.sidebar.selectbox(
+        "Model",
+        ["grok-beta", "grok-vision-beta"],
+        index=0,
+        key="model_name"
+    )
+    
+    # Pipeline Mode
+    st.sidebar.markdown("### 🔄 Pipeline Mode")
+    mode = st.sidebar.radio(
+        "Mode",
+        ["rag", "rag_plus"],
+        index=1,
         help="RAG: Knowledge only, RAG+: Knowledge + Applications"
     )
     
-    # Configuration file selection
-    config_options = ["Default (config.yaml)", "Demo (demo_config.yaml)"]
-    config_choice = st.sidebar.selectbox("Configuration", config_options)
-    config_path = "demo_config.yaml" if "Demo" in config_choice else None
-    
-    # API Key input
-    api_key = st.sidebar.text_input(
-        "OpenAI API Key",
-        type="password",
-        help="Required for actual LLM queries"
+    # Retriever Configuration
+    st.sidebar.markdown("### 🔍 Retriever Settings")
+    retriever_type = st.sidebar.selectbox(
+        "Retriever Type",
+        ["semantic", "bm25"],
+        index=0,
+        key="retriever_type"
     )
     
-    # Initialize pipeline button
-    if st.sidebar.button("🚀 Initialize Pipeline"):
-        with st.spinner("Initializing pipeline..."):
-            # Set API key if provided
-            if api_key:
-                os.environ['OPENAI_API_KEY'] = api_key
-            
-            pipeline, error = create_pipeline(config_path, mode)
-            
-            if pipeline:
-                st.session_state.pipeline = pipeline
-                st.session_state.pipeline_info = display_pipeline_info(pipeline)
-                st.sidebar.success("✅ Pipeline initialized successfully!")
+    top_k_knowledge = st.sidebar.slider(
+        "Knowledge Results",
+        min_value=1,
+        max_value=10,
+        value=3,
+        key="top_k_knowledge"
+    )
+    
+    if mode == "rag_plus":
+        top_k_application = st.sidebar.slider(
+            "Application Results",
+            min_value=1,
+            max_value=5,
+            value=2,
+            key="top_k_application"
+        )
+    
+    # LLM Parameters
+    st.sidebar.markdown("### 🎛️ Generation Settings")
+    max_tokens = st.sidebar.slider(
+        "Max Tokens",
+        min_value=100,
+        max_value=2000,
+        value=1000,
+        step=100,
+        key="max_tokens"
+    )
+    
+    temperature = st.sidebar.slider(
+        "Temperature",
+        min_value=0.0,
+        max_value=1.0,
+        value=0.1,
+        step=0.1,
+        key="temperature"
+    )
+    
+    return mode
+
+def display_features():
+    """Display system features."""
+    st.markdown("### ✨ Features")
+    
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        st.markdown("""
+        <div class="feature-card">
+            <h4>🔄 Dual Pipeline</h4>
+            <p>RAG and RAG+ modes for different use cases</p>
+        </div>
+        """, unsafe_allow_html=True)
+    
+    with col2:
+        st.markdown("""
+        <div class="feature-card">
+            <h4>🤖 Grok Integration</h4>
+            <p>Powered by xAI's advanced Grok models</p>
+        </div>
+        """, unsafe_allow_html=True)
+    
+    with col3:
+        st.markdown("""
+        <div class="feature-card">
+            <h4>🎯 Context Control</h4>
+            <p>Strict adherence to retrieved information</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+def display_chat_interface(mode: str):
+    """Display the main chat interface."""
+    st.markdown("### 💬 Chat Interface")
+    
+    # Initialize chat history
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+    
+    # Display chat messages
+    chat_container = st.container()
+    
+    with chat_container:
+        for message in st.session_state.messages:
+            if message["role"] == "user":
+                st.markdown(f"""
+                <div class="user-message">
+                    <strong>You:</strong> {message["content"]}
+                </div>
+                """, unsafe_allow_html=True)
             else:
-                st.sidebar.error(f"❌ Pipeline initialization failed: {error}")
+                st.markdown(f"""
+                <div class="assistant-message">
+                    <strong>Assistant:</strong> {message["content"]}
+                </div>
+                """, unsafe_allow_html=True)
     
-    # Display pipeline info and corpus stats
-    if st.session_state.pipeline:
-        display_pipeline_info(st.session_state.pipeline)
+    # Chat input
+    query = st.chat_input("Ask me anything about finance and mathematics...")
     
-    display_corpus_stats()
+    if query:
+        # Add user message to chat history
+        st.session_state.messages.append({"role": "user", "content": query})
+        
+        # Display user message
+        st.markdown(f"""
+        <div class="user-message">
+            <strong>You:</strong> {query}
+        </div>
+        """, unsafe_allow_html=True)
+        
+        # Process query
+        with st.spinner("🤖 Thinking..."):
+            pipeline, error = create_pipeline(mode)
+            
+            if error:
+                response = f"❌ Error: {error}"
+                st.error(response)
+            else:
+                try:
+                    response = pipeline.run(query)
+                    
+                    # Display assistant response
+                    st.markdown(f"""
+                    <div class="assistant-message">
+                        <strong>Assistant:</strong> {response}
+                    </div>
+                    """, unsafe_allow_html=True)
+                    
+                except Exception as e:
+                    response = f"❌ Error processing query: {str(e)}"
+                    st.error(response)
+        
+        # Add assistant response to chat history
+        st.session_state.messages.append({"role": "assistant", "content": response})
+        
+        # Rerun to update the display
+        st.rerun()
+
+def display_sample_queries():
+    """Display sample queries for users to try."""
+    st.markdown("### 💡 Sample Queries")
+    
+    sample_queries = [
+        "What is simple interest and how is it calculated?",
+        "Explain the difference between simple and compound interest",
+        "How do you calculate banker's gain?",
+        "What is the present worth of money?",
+        "Calculate compound interest on Rs 1000 for 2 years at 5%"
+    ]
+    
+    cols = st.columns(2)
+    
+    for i, query in enumerate(sample_queries):
+        col = cols[i % 2]
+        with col:
+            if st.button(f"💬 {query}", key=f"sample_{i}"):
+                st.session_state.messages.append({"role": "user", "content": query})
+                st.rerun()
+
+def display_system_status():
+    """Display system status and metrics."""
+    st.markdown("### 📊 System Status")
+    
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.markdown("""
+        <div class="metric-card">
+            <h3>🤖</h3>
+            <p>Grok API</p>
+            <small>Ready</small>
+        </div>
+        """, unsafe_allow_html=True)
+    
+    with col2:
+        st.markdown("""
+        <div class="metric-card">
+            <h3>📚</h3>
+            <p>Knowledge</p>
+            <small>5 Entries</small>
+        </div>
+        """, unsafe_allow_html=True)
+    
+    with col3:
+        st.markdown("""
+        <div class="metric-card">
+            <h3>💼</h3>
+            <p>Applications</p>
+            <small>5 Examples</small>
+        </div>
+        """, unsafe_allow_html=True)
+    
+    with col4:
+        st.markdown("""
+        <div class="metric-card">
+            <h3>💬</h3>
+            <p>Messages</p>
+            <small>{} Total</small>
+        </div>
+        """.format(len(st.session_state.get("messages", []))), unsafe_allow_html=True)
+
+def main():
+    """Main application function."""
+    # Display header
+    display_header()
+    
+    # Display sidebar and get mode
+    mode = display_sidebar()
     
     # Main content area
     col1, col2 = st.columns([2, 1])
     
     with col1:
-        st.markdown("### 💬 Query Interface")
+        # Chat interface
+        display_chat_interface(mode)
         
         # Sample queries
-        sample_queries = load_sample_queries()
-        selected_sample = st.selectbox(
-            "Select a sample query (optional)",
-            [""] + sample_queries,
-            help="Choose a pre-defined query or enter your own below"
-        )
-        
-        # Query input
-        query = st.text_area(
-            "Enter your query:",
-            value=selected_sample,
-            height=100,
-            help="Ask questions about financial mathematics concepts or calculations"
-        )
-        
-        # Query options
-        col_opt1, col_opt2 = st.columns(2)
-        with col_opt1:
-            detailed_results = st.checkbox("Show detailed results", value=True)
-        with col_opt2:
-            auto_clear = st.checkbox("Auto-clear after query", value=False)
-        
-        # Process query button
-        if st.button("🔍 Process Query", disabled=not st.session_state.pipeline or not query.strip()):
-            if not st.session_state.pipeline:
-                st.error("Please initialize the pipeline first!")
-            elif not query.strip():
-                st.error("Please enter a query!")
-            else:
-                with st.spinner("Processing query..."):
-                    result = process_query(st.session_state.pipeline, query.strip(), detailed_results)
-                    
-                    # Add to history
-                    import datetime
-                    st.session_state.query_history.append({
-                        'query': query.strip(),
-                        'result': result,
-                        'timestamp': str(datetime.datetime.now())
-                    })
-                    
-                    # Display results
-                    if result['success']:
-                        st.markdown("### ✅ Response")
-                        st.markdown(f'<div class="result-box">{result["response"]}</div>', unsafe_allow_html=True)
-                        
-                        # Show detailed results if available
-                        if detailed_results and result['details']:
-                            details = result['details']
-                            
-                            st.markdown("### 📊 Detailed Results")
-                            
-                            # Create tabs for different detail sections
-                            tab1, tab2, tab3 = st.tabs(["Retrieval Results", "Prompt Stats", "Raw Data"])
-                            
-                            with tab1:
-                                col_k, col_a = st.columns(2)
-                                
-                                with col_k:
-                                    st.markdown("**Knowledge Results:**")
-                                    knowledge_results = details.get('knowledge_results', [])
-                                    for i, result in enumerate(knowledge_results[:3]):
-                                        with st.expander(f"Knowledge {i+1} (Score: {result.get('score', 0):.3f})"):
-                                            st.write(result.get('content', 'No content'))
-                                
-                                with col_a:
-                                    st.markdown("**Application Results:**")
-                                    app_results = details.get('application_results', [])
-                                    for i, result in enumerate(app_results[:3]):
-                                        with st.expander(f"Application {i+1} (Score: {result.get('score', 0):.3f})"):
-                                            st.write(result.get('content', 'No content'))
-                            
-                            with tab2:
-                                if 'prompt_stats' in details:
-                                    stats = details['prompt_stats']
-                                    st.json(stats)
-                                else:
-                                    st.info("No prompt statistics available")
-                            
-                            with tab3:
-                                st.json(details)
-                    
-                    else:
-                        st.markdown("### ❌ Error")
-                        st.markdown(f'<div class="error-box">{result["error"]}</div>', unsafe_allow_html=True)
-                    
-                    # Clear query if auto-clear is enabled
-                    if auto_clear:
-                        st.rerun()
+        display_sample_queries()
     
     with col2:
-        st.markdown("### 📚 System Information")
-        
         # System status
-        if st.session_state.pipeline:
-            st.success("🟢 Pipeline Active")
-        else:
-            st.warning("🟡 Pipeline Not Initialized")
+        display_system_status()
         
-        # Quick stats
-        if st.session_state.query_history:
-            st.metric("Queries Processed", len(st.session_state.query_history))
-            
-            # Recent queries
-            st.markdown("**Recent Queries:**")
-            for i, item in enumerate(reversed(st.session_state.query_history[-5:])):
-                status = "✅" if item['result']['success'] else "❌"
-                query_preview = item['query'][:30] + "..." if len(item['query']) > 30 else item['query']
-                st.text(f"{status} {query_preview}")
+        # Features
+        display_features()
         
-        # Clear history button
-        if st.button("🗑️ Clear History"):
-            st.session_state.query_history = []
+        # Clear chat button
+        if st.button("🗑️ Clear Chat", type="secondary"):
+            st.session_state.messages = []
             st.rerun()
     
     # Footer
     st.markdown("---")
     st.markdown("""
-    <div style="text-align: center; color: #666;">
-        <p>RAGPlusSystem v1.0.0 | Built with Streamlit</p>
-        <p>🔄 Dual Pipeline Architecture | 🎯 Strict Context Control | 🔌 Modular Design</p>
+    <div style="text-align: center; color: #6c757d; padding: 1rem;">
+        <p>🤖 RAGPlusSystem with Grok API | Built with ❤️ using Streamlit</p>
+        <p><small>Set your XAI_API_KEY environment variable to get started</small></p>
     </div>
     """, unsafe_allow_html=True)
 
